@@ -4,6 +4,11 @@ session_start();
 include("config.php");
 
 $error = "";
+$success = "";
+
+if (isset($_GET['status']) && $_GET['status'] === 'registrasi_sukses') {
+    $success = "Registrasi berhasil! Silakan login menggunakan akun kamu.";
+}
 
 if (isset($_POST['login'])) {
     $email = trim($_POST['email']);
@@ -12,31 +17,37 @@ if (isset($_POST['login'])) {
     $sql = "SELECT * FROM users WHERE email = ?";
     $stmt = mysqli_prepare($db, $sql);
 
-    mysqli_stmt_bind_param($stmt, "s", $email);
-    mysqli_stmt_execute($stmt);
+    if ($stmt) {
+        mysqli_stmt_bind_param($stmt, "s", $email);
+        mysqli_stmt_execute($stmt);
 
-    $result = mysqli_stmt_get_result($stmt);
-    $user = mysqli_fetch_assoc($result);
+        $result = mysqli_stmt_get_result($stmt);
+        $user = mysqli_fetch_assoc($result);
 
-    if ($user && password_verify($password, $user['password_hash'])) {
-        session_regenerate_id(true);
+        if ($user && password_verify($password, $user['password_hash'])) {
+            session_regenerate_id(true);
 
-        $_SESSION['user_id'] = $user['id'];
-        $_SESSION['nama'] = $user['nama'];
-        $_SESSION['role'] = $user['role'];
+            $_SESSION['user_id'] = $user['id_user'];
+            $_SESSION['nama'] = $user['nama'];
+            $_SESSION['role'] = $user['role'];
 
-        if ($user['role'] === 'admin') {
-            header("Location: admin/index.php");
-            exit;
+            mysqli_stmt_close($stmt);
+
+            if ($user['role'] === 'admin') {
+                header("Location: admin/index.php");
+                exit;
+            } else {
+                header("Location: siswa/index.php");
+                exit;
+            }
         } else {
-            header("Location: siswa/index.php");
-            exit;
+            $error = "Email atau password salah!";
         }
-    } else {
-        $error = "Email atau password salah!";
-    }
 
-    mysqli_stmt_close($stmt);
+        mysqli_stmt_close($stmt);
+    } else {
+        $error = "Terjadi kesalahan. Silakan coba lagi.";
+    }
 }
 ?>
 
@@ -46,7 +57,7 @@ if (isset($_POST['login'])) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Login - PPDB SMK Coding</title>
-    <link rel="stylesheet" href="assets/css/style.css">
+    <link rel="stylesheet" href="assets/css/style.css?v=2">
 </head>
 <body>
 
@@ -57,29 +68,35 @@ if (isset($_POST['login'])) {
                 <p>Masuk ke akun PPDB SMK Coding</p>
             </div>
 
-        <div style="
-            background: #eaf3ff;
-            border: 1px solid #c5dcf7;
-            border-radius: 10px;
-            padding: 16px;
-            margin: 20px 0;
-        ">
-            <h3 style="color: #153e75; margin-bottom: 10px;">
-                Akun Demo untuk Pengunjung
-            </h3>
+            <div style="
+                background: #eaf3ff;
+                border: 1px solid #c5dcf7;
+                border-radius: 10px;
+                padding: 16px;
+                margin: 20px 0;
+            ">
+                <h3 style="color: #153e75; margin-bottom: 10px;">
+                    Akun Demo Admin
+                </h3>
 
-            <p style="margin: 6px 0;">
-                <strong>Email:</strong> admin@smkcoding.sch.id
-            </p>
+                <p style="margin: 6px 0;">
+                    <strong>Email:</strong> admin@smkcoding.sch.id
+                </p>
 
-            <p style="margin: 6px 0;">
-                <strong>Password:</strong> admin123
-            </p>
+                <p style="margin: 6px 0;">
+                    <strong>Password:</strong> admin123
+                </p>
 
-            <small style="color: #555;">
-                Data untuk mencoba fitur Admin.
-            </small>
-        </div>
+                <small style="color: #555;">
+                    Data untuk mencoba fitur Admin.
+                </small>
+            </div>
+
+            <?php if ($success): ?>
+                <p style="color: green; text-align: center;">
+                    <?php echo htmlspecialchars($success); ?>
+                </p>
+            <?php endif; ?>
 
             <?php if ($error): ?>
                 <p style="color: red; text-align: center;">

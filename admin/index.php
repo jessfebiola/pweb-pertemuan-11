@@ -9,15 +9,43 @@ if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
     exit;
 }
 
-// Menghitung total seluruh pendaftar
-$total_query = mysqli_query($db, "SELECT COUNT(*) AS total FROM calon_siswa");
+// Menghitung jumlah pendaftar berdasarkan status
+$total_query = mysqli_query($db, "SELECT COUNT(*) AS total FROM pendaftaran");
 $total_siswa = mysqli_fetch_assoc($total_query)['total'];
 
-// Mengambil seluruh data calon siswa
-$siswa_query = mysqli_query(
-    $db,
-    "SELECT * FROM calon_siswa ORDER BY id DESC"
-);
+$menunggu_query = mysqli_query($db, "SELECT COUNT(*) AS total FROM pendaftaran WHERE status = 'Menunggu'");
+$menunggu = mysqli_fetch_assoc($menunggu_query)['total'];
+
+$diterima_query = mysqli_query($db, "SELECT COUNT(*) AS total FROM pendaftaran WHERE status = 'Diterima'");
+$diterima = mysqli_fetch_assoc($diterima_query)['total'];
+
+$ditolak_query = mysqli_query($db, "SELECT COUNT(*) AS total FROM pendaftaran WHERE status = 'Ditolak'");
+$ditolak = mysqli_fetch_assoc($ditolak_query)['total'];
+
+// Mengambil seluruh data pendaftaran
+$sql = "SELECT
+            p.id_pendaftaran,
+            p.id_jurusan,
+            s.id_siswa,
+            s.nama_lengkap,
+            s.alamat,
+            s.jenis_kelamin,
+            s.agama,
+            s.asal_sekolah,
+            p.tanggal_daftar,
+            p.status,
+            p.catatan_admin,
+            j.nama_jurusan
+        FROM pendaftaran p
+        JOIN siswa s ON p.id_siswa = s.id_siswa
+        JOIN jurusan j ON p.id_jurusan = j.id_jurusan
+        ORDER BY p.tanggal_daftar DESC";
+
+$siswa_query = mysqli_query($db, $sql);
+
+if (!$siswa_query) {
+    die("Query gagal: " . mysqli_error($db));
+}
 ?>
 
 <!DOCTYPE html>
@@ -26,19 +54,97 @@ $siswa_query = mysqli_query(
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dashboard Admin - PPDB SMK Coding</title>
-    <link rel="stylesheet" href="../assets/css/style.css">
-    <link rel="stylesheet" href="admin.css">
+    <link rel="stylesheet" href="../assets/css/style.css?v=2">
+    <link rel="stylesheet" href="admin.css?v=4">
+    <style>
+        .admin-stats {
+            grid-template-columns: repeat(4, 1fr);
+        }
+
+        .admin-card.menunggu {
+            border-left-color: #eab308;
+        }
+
+        .admin-card.diterima {
+            border-left-color: #22a06b;
+        }
+
+        .admin-card.ditolak {
+            border-left-color: #dc2626;
+        }
+
+        .status-form {
+            min-width: 150px;
+        }
+
+        .status-form select {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 9px;
+            margin-bottom: 8px;
+            border: 1px solid #d5deeb;
+            border-radius: 7px;
+            font-family: Arial, sans-serif;
+        }
+
+        .btn-status {
+            background: #153e75;
+            color: white;
+            border: none;
+            padding: 9px 13px;
+            border-radius: 7px;
+            cursor: pointer;
+        }
+
+        .btn-status:hover {
+            background: #0f2e58;
+        }
+
+        .status-label {
+            display: inline-block;
+            padding: 7px 12px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: bold;
+            white-space: nowrap;
+        }
+
+        .status-menunggu {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .status-diterima {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status-ditolak {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        @media (max-width: 900px) {
+            .admin-stats {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        @media (max-width: 500px) {
+            .admin-stats {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
 </head>
+
 <body>
 
 <nav class="navbar">
     <div class="container nav-content">
         <div class="logo">SMK <span>CODING.</span></div>
-
         <ul class="nav-links">
-            <li>
-                <a href="../logout.php" class="nav-login">Logout</a>
-            </li>
+            <li><a href="../logout.php" class="nav-login">Logout</a></li>
         </ul>
     </div>
 </nav>
@@ -50,13 +156,50 @@ $siswa_query = mysqli_query(
         <p>Selamat datang, <?php echo htmlspecialchars($_SESSION['nama']); ?>!</p>
     </div>
 
+    <?php if (($_GET['status'] ?? '') === 'berhasil'): ?>
+        <div class="status-message">
+            Status pendaftaran berhasil diperbarui!
+        </div>
+    <?php elseif (($_GET['status'] ?? '') === 'edit_berhasil'): ?>
+        <div class="status-message">
+            Data siswa berhasil diperbarui!
+        </div>
+    <?php elseif (($_GET['status'] ?? '') === 'hapus_berhasil'): ?>
+        <div class="status-message">
+            Data pendaftaran berhasil dihapus!
+        </div>
+    <?php elseif (($_GET['status'] ?? '') === 'gagal'): ?>
+        <div class="status-message" style="background:#fdeaea;color:#a12626;">
+            Terjadi kesalahan. Silakan coba kembali.
+        </div>
+    <?php endif; ?>
+
+    <!-- Statistik pendaftar -->
     <section class="admin-stats">
+
         <div class="admin-card">
             <h3>Total Pendaftar</h3>
             <p><?php echo $total_siswa; ?></p>
         </div>
+
+        <div class="admin-card menunggu">
+            <h3>Menunggu</h3>
+            <p><?php echo $menunggu; ?></p>
+        </div>
+
+        <div class="admin-card diterima">
+            <h3>Diterima</h3>
+            <p><?php echo $diterima; ?></p>
+        </div>
+
+        <div class="admin-card ditolak">
+            <h3>Ditolak</h3>
+            <p><?php echo $ditolak; ?></p>
+        </div>
+
     </section>
 
+    <!-- Tabel pendaftar -->
     <section class="admin-table-section">
         <h2>Data Seluruh Pendaftar</h2>
 
@@ -70,8 +213,11 @@ $siswa_query = mysqli_query(
                         <th>Jenis Kelamin</th>
                         <th>Agama</th>
                         <th>Asal Sekolah</th>
+                        <th>Jurusan</th>
                         <th>Tanggal Daftar</th>
-                        <th>Aksi</th>
+                        <th>Status</th>
+                        <th>Ubah Status</th>
+                        <th>Kelola</th>
                     </tr>
                 </thead>
 
@@ -82,32 +228,45 @@ $siswa_query = mysqli_query(
                         <?php while ($siswa = mysqli_fetch_assoc($siswa_query)): ?>
                             <tr>
                                 <td><?php echo $no++; ?></td>
-                                <td><?php echo htmlspecialchars($siswa['nama']); ?></td>
+                                <td><?php echo htmlspecialchars($siswa['nama_lengkap']); ?></td>
                                 <td><?php echo htmlspecialchars($siswa['alamat']); ?></td>
                                 <td><?php echo htmlspecialchars($siswa['jenis_kelamin']); ?></td>
-                                <td><?php echo htmlspecialchars($siswa['agama']); ?></td>
-                                <td><?php echo htmlspecialchars($siswa['sekolah_asal']); ?></td>
-                                <td><?php echo htmlspecialchars($siswa['created_at']); ?></td>
+                                <td><?php echo htmlspecialchars($siswa['agama'] ?? '-'); ?></td>
+                                <td><?php echo htmlspecialchars($siswa['asal_sekolah']); ?></td>
+                                <td><?php echo htmlspecialchars($siswa['nama_jurusan']); ?></td>
+                                <td><?php echo htmlspecialchars($siswa['tanggal_daftar']); ?></td>
+
+                                <td>
+                                    <span class="status-label status-<?php echo strtolower($siswa['status']); ?>">
+                                        <?php echo htmlspecialchars($siswa['status']); ?>
+                                    </span>
+                                </td>
+
+                                <td>
+                                    <form action="ubah-status.php" method="POST" class="status-form">
+                                        <input type="hidden" name="id_pendaftaran"
+                                               value="<?php echo $siswa['id_pendaftaran']; ?>">
+
+                                        <select name="status" required>
+                                            <option value="Menunggu" <?php echo $siswa['status'] === 'Menunggu' ? 'selected' : ''; ?>>Menunggu</option>
+                                            <option value="Diterima" <?php echo $siswa['status'] === 'Diterima' ? 'selected' : ''; ?>>Diterima</option>
+                                            <option value="Ditolak" <?php echo $siswa['status'] === 'Ditolak' ? 'selected' : ''; ?>>Ditolak</option>
+                                        </select>
+
+                                        <button type="submit" class="btn-status">Simpan Status</button>
+                                    </form>
+                                </td>
+
                                 <td>
                                     <div class="action-buttons">
-                                        <a
-                                            href="../form-edit.php?id=<?php echo $siswa['id']; ?>"
-                                            class="btn-edit"
-                                        >Edit</a>
+                                        <a href="edit-siswa.php?id=<?php echo $siswa['id_pendaftaran']; ?>"
+                                           class="btn-edit">Edit</a>
 
-                                        <form
-                                            action="../hapus.php"
-                                            method="POST"
-                                            onsubmit="return confirm('Yakin ingin menghapus data ini?');"
-                                        >
-                                            <input
-                                                type="hidden"
-                                                name="id"
-                                                value="<?php echo $siswa['id']; ?>"
-                                            >
-                                            <button type="submit" class="btn-delete">
-                                                Hapus
-                                            </button>
+                                        <form action="hapus-pendaftaran.php" method="POST"
+                                              onsubmit="return confirm('Yakin ingin menghapus pendaftaran siswa ini?');">
+                                            <input type="hidden" name="id_pendaftaran"
+                                                   value="<?php echo $siswa['id_pendaftaran']; ?>">
+                                            <button type="submit" class="btn-delete">Hapus</button>
                                         </form>
                                     </div>
                                 </td>
@@ -116,7 +275,7 @@ $siswa_query = mysqli_query(
 
                     <?php else: ?>
                         <tr>
-                            <td colspan="8" class="empty-data">
+                            <td colspan="11" class="empty-data">
                                 Belum ada calon siswa yang mendaftar.
                             </td>
                         </tr>
